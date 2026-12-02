@@ -1,3 +1,3 @@
 namespace PhraseCrafter.Api.Contracts;
 
-public record PhraseBlock(string Type, string Text);
+public record PhraseBlock(PhraseBlockType Type, string Text);

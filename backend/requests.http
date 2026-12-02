@@ -1,0 +1,19 @@
+@baseUrl = http://localhost:5098
+
+### Improve email (factual)
+POST {{baseUrl}}/api/improve
+Content-Type: application/json
+
+{
+  "text": "ey, wo bleibt die rechnung, ich warte seit 2 wochen",
+  "tone": "sachlich"
+}
+
+### Unknown tone (should return 400)
+POST {{baseUrl}}/api/improve
+Content-Type: application/json
+
+{
+  "text": "Test",
+  "tone": "wuetend"
+}
