@@ -23,7 +23,7 @@ public class OllamaProvider(
         Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
     };
 
-    private static readonly JsonNode Schema = JsonOptions.GetJsonSchemaAsNode(typeof(ImproveResponse));
+    private static readonly JsonNode Schema = JsonOptions.GetJsonSchemaAsNode(typeof(ModelOutput));
 
     public async Task<ImproveResponse> ImproveAsync(ImproveRequest request, CancellationToken ct = default)
     {
@@ -35,10 +35,11 @@ public class OllamaProvider(
 
             try
             {
-                var result = JsonSerializer.Deserialize<ImproveResponse>(content, JsonOptions);
-                if (result?.Blocks is { Count: > 0 })
+                var output = JsonSerializer.Deserialize<ModelOutput>(content, JsonOptions);
+                if (output?.Blocks is { Count: > 0 })
                 {
-                    return result;
+                    logger.LogInformation("Facts extracted by model: {Facts}", output.Facts);
+                    return new ImproveResponse(output.Blocks);
                 }
 
                 throw new JsonException("No blocks in model response.");
@@ -61,7 +62,7 @@ public class OllamaProvider(
             messages = new[]
             {
                 new { role = "system", content = systemPrompt },
-                new { role = "user", content = userText },
+                new { role = "user", content = $"<entwurf>\n{userText}\n</entwurf>" },
             },
         };
 
@@ -74,4 +75,5 @@ public class OllamaProvider(
 
     private record OllamaChatResponse(OllamaMessage? Message);
     private record OllamaMessage(string Role, string Content);
+    private record ModelOutput(IReadOnlyList<string> Facts, IReadOnlyList<PhraseBlock> Blocks);
 }
