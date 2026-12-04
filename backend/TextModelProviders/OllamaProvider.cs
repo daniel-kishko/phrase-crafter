@@ -5,6 +5,7 @@ using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using Microsoft.Extensions.Options;
 using PhraseCrafter.Api.Contracts;
+using PhraseCrafter.Api.PostProcessing;
 using PhraseCrafter.Api.Prompting;
 
 namespace PhraseCrafter.Api.TextModelProviders;
@@ -36,10 +37,12 @@ public class OllamaProvider(
             try
             {
                 var output = JsonSerializer.Deserialize<ModelOutput>(content, JsonOptions);
-                if (output?.Blocks is { Count: > 0 })
+                var blocks = PhraseBlockPostProcessor.Process(output?.Blocks ?? []);
+
+                if (blocks.Count > 0)
                 {
-                    logger.LogInformation("Facts extracted by model: {Facts}", output.Facts);
-                    return new ImproveResponse(output.Blocks);
+                    logger.LogInformation("Facts extracted by model: {Facts}", output?.Facts);
+                    return new ImproveResponse(blocks);
                 }
 
                 throw new JsonException("No blocks in model response.");
