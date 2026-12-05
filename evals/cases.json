@@ -337,6 +337,80 @@
       "expect": {
         "status": 400
       }
+    },
+    {
+      "id": 16,
+      "name": "First word is formal Sie",
+      "request": {
+        "text": "sie haben mir die falsche rechnung geschickt",
+        "tone": "sachlich",
+        "recipientCount": "multiple"
+      },
+      "expect": {
+        "status": 200,
+        "greeting": "Sehr geehrte Damen und Herren,",
+        "signOff": "Mit freundlichen Grüßen",
+        "mustContain": [
+          "Rechnung"
+        ],
+        "mustNotContainWords": [
+          "ihnen",
+          "ihre",
+          "wir",
+          "Wir"
+        ]
+      }
+    },
+    {
+      "id": 17,
+      "name": "First word is a noun",
+      "request": {
+        "text": "projekt x ist fertig, schau mal drüber",
+        "tone": "locker",
+        "recipientCount": "single",
+        "addressForm": "du"
+      },
+      "expect": {
+        "status": 200,
+        "greeting": "Hallo,",
+        "signOff": "Viele Grüße",
+        "mustContain": [
+          "Projekt X"
+        ],
+        "mustNotContainWords": [
+          "Sie",
+          "Ihnen"
+        ]
+      }
+    },
+    {
+      "id": 18,
+      "name": "Draft with spelling mistakes",
+      "request": {
+        "text": "hallo, ich hab die unterlagen nich bekomen, könen sie die nochmal schiken? dankee",
+        "tone": "sachlich",
+        "recipientCount": "multiple"
+      },
+      "expect": {
+        "status": 200,
+        "greeting": "Sehr geehrte Damen und Herren,",
+        "signOff": "Mit freundlichen Grüßen",
+        "mustContain": [
+          "Unterlagen",
+          "?"
+        ],
+        "mustNotContainWords": [
+          "nich",
+          "bekomen",
+          "könen",
+          "schiken",
+          "dankee",
+          "ihnen",
+          "ihre",
+          "wir",
+          "Wir"
+        ]
+      }
     }
   ]
 }

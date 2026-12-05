@@ -22,24 +22,40 @@ public static class ReportWriter
         }
 
         report.AppendLine();
+        report.AppendLine("## Summary per case");
+        report.AppendLine();
+        report.AppendLine("| # | Case | Passed | Warnings | Avg. time |");
+        report.AppendLine("| --- | --- | --- | --- | --- |");
+        foreach (var group in results.GroupBy(r => r.Case.Id))
+        {
+            var first = group.First();
+            var casePassed = group.Count(r => r.Check.Passed);
+            var caseWarnings = group.Count(r => r.Check.Warnings.Count > 0);
+            var avgTime = group.Average(r => r.Duration.TotalSeconds);
+            report.AppendLine($"| {first.Case.Id} | {first.Case.Name} | {casePassed}/{group.Count()} | {caseWarnings} | {avgTime:0.0} s |");
+        }
+
+        report.AppendLine();
+        report.AppendLine("## All runs");
+        report.AppendLine();
         report.AppendLine("| # | Case | Run | Result | Time |");
         report.AppendLine("| --- | --- | --- | --- | --- |");
-        foreach (var result in results)
+        foreach (var r in results)
         {
-            report.AppendLine($"| {result.Case.Id} | {result.Case.Name} | {result.Run} | {FormatCheck(result.Check)} | {result.Duration.TotalSeconds:0.0} s |");
+            report.AppendLine($"| {r.Case.Id} | {r.Case.Name} | {r.Run} | {FormatCheck(r.Check)} | {r.Duration.TotalSeconds:0.0} s |");
         }
 
         report.AppendLine();
         report.AppendLine("## Responses");
-        foreach (var result in results)
+        foreach (var r in results)
         {
             report.AppendLine();
-            report.AppendLine($"### {result.Case.Id}. {result.Case.Name} (run {result.Run})");
+            report.AppendLine($"### {r.Case.Id}. {r.Case.Name} (run {r.Run})");
             report.AppendLine();
-            report.AppendLine($"Draft: {result.Case.Request["text"]}");
+            report.AppendLine($"Draft: {r.Case.Request["text"]}");
             report.AppendLine();
             report.AppendLine("```");
-            report.AppendLine(FormatEmail(result));
+            report.AppendLine(FormatEmail(r));
             report.AppendLine("```");
         }
 
