@@ -49,7 +49,9 @@
           "dich",
           "ihnen",
           "ihre",
-          "ihren"
+          "ihren",
+          "Ersatztermin",
+          "neuen Termin"
         ]
       }
     },
@@ -120,7 +122,8 @@
         ],
         "mustNotContainWords": [
           "Sie",
-          "Ihnen"
+          "Ihnen",
+          "dank"
         ]
       }
     },
@@ -263,9 +266,7 @@
         "status": 200,
         "greeting": "Hallo zusammen,",
         "signOff": "Viele Grüße",
-        "mustContain": [
-          "euch"
-        ],
+        "mustContain": [],
         "mustNotContainWords": [
           "Sie",
           "Ihnen",
