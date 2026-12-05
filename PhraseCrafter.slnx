@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/backend/">
+    <Project Path="backend/PhraseCrafter.Api.csproj" />
+  </Folder>
+  <Folder Name="/evals/">
+    <Project Path="evals/PhraseCrafter.Evals.csproj" />
+  </Folder>
+</Solution>
