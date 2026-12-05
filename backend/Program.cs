@@ -23,7 +23,10 @@ builder.Services.AddHttpClient<ITextModelProvider, OllamaProvider>((services, cl
 });
 
 builder.Services.ConfigureHttpJsonOptions(options =>
-    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase)));
+{
+    options.SerializerOptions.RespectRequiredConstructorParameters = true;
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase));
+});
 
 var app = builder.Build();
 
@@ -39,9 +42,14 @@ app.MapPost("/api/improve", async (ImproveRequest request, ITextModelProvider pr
     if (request.Tone is null || !Prompts.Tones.ContainsKey(request.Tone))
         return Results.BadRequest($"Unknown tone. Allowed: {string.Join(", ", Prompts.Tones.Keys)}");
 
+    var resolvedRequest = request with
+    {
+        AddressForm = request.AddressForm ?? Prompts.DefaultAddressForms[request.Tone],
+    };
+
     try
     {
-        return Results.Ok(await provider.ImproveAsync(request, ct));
+        return Results.Ok(await provider.ImproveAsync(resolvedRequest, ct));
     }
     catch (HttpRequestException)
     {

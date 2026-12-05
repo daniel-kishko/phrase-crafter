@@ -28,24 +28,30 @@ public class OllamaProvider(
 
     public async Task<ImproveResponse> ImproveAsync(ImproveRequest request, CancellationToken ct = default)
     {
+        var addressForm = request.AddressForm
+            ?? throw new InvalidOperationException("Address form must be resolved before calling the provider.");
+
         const int maxAttempts = 2; // Allow multiple tries, because model might return invalid JSON
 
         for (var attempt = 1; ; attempt++)
         {
-            var content = await ChatAsync(Prompts.BuildSystemPrompt(request.Tone), request.Text, ct);
+            var content = await ChatAsync(Prompts.BuildSystemPrompt(request.Tone, addressForm, request.RecipientCount), request.Text, ct);
 
             try
             {
                 var output = JsonSerializer.Deserialize<ModelOutput>(content, JsonOptions);
                 var blocks = PhraseBlockPostProcessor.Process(output?.Blocks ?? []);
+                var hasContent = blocks.Any(b => b.Type is not (PhraseBlockType.Greeting or PhraseBlockType.SignOff));
 
-                if (blocks.Count > 0)
+                if (hasContent)
                 {
-                    logger.LogInformation("Facts extracted by model: {Facts}", output?.Facts);
-                    return new ImproveResponse(blocks);
+                    logger.LogInformation("Facts: {Facts}, recipient: {RecipientName}", output?.Facts, output?.RecipientName);
+
+                    var framed = EmailFrameBuilder.Apply(blocks, addressForm, request.RecipientCount, output?.RecipientName);
+                    return new ImproveResponse(framed);
                 }
 
-                throw new JsonException("No blocks in model response.");
+                throw new JsonException("No content blocks in model response.");
             }
             catch (JsonException ex) when (attempt < maxAttempts)
             {
@@ -78,5 +84,8 @@ public class OllamaProvider(
 
     private record OllamaChatResponse(OllamaMessage? Message);
     private record OllamaMessage(string Role, string Content);
-    private record ModelOutput(IReadOnlyList<string> Facts, IReadOnlyList<PhraseBlock> Blocks);
+    private record ModelOutput(
+    IReadOnlyList<string> Facts,
+    string? RecipientName,
+    IReadOnlyList<PhraseBlock> Blocks);
 }
