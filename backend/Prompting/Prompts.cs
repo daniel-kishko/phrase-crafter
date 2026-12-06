@@ -29,7 +29,7 @@ public static class Prompts
     Empfänger: {{DescribeRecipient(addressForm, recipientCount)}}.
 
     Vorgehen:
-    1. Schreibe unter "facts" jede Information aus dem Entwurf als kurzen Stichpunkt auf.
+    1. Schreibe unter "facts" jede Information aus dem Entwurf als kurzen Stichpunkt auf. Auch Bitten und Aufforderungen sind Fakten, z. B. "Bitte um Rückruf".
     2. Steht im Entwurf der Name des Empfängers, schreibe ihn unter "recipientName", mit "Frau" oder "Herr", falls angegeben. Sonst null.
     3. Schreibe die E-Mail unter "blocks" ausschließlich aus den Fakten.
        Der Absender verschickt die E-Mail unter seinem Namen, deshalb darf sie nichts enthalten, was er nicht geschrieben hat.

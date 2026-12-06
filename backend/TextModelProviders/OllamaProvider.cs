@@ -45,7 +45,7 @@ public class OllamaProvider(
 
                 if (hasContent)
                 {
-                    logger.LogInformation("Facts: {Facts}, recipient: {RecipientName}", output?.Facts, output?.RecipientName);
+                    logger.LogDebug("Facts: {Facts}, recipient: {RecipientName}", output?.Facts, output?.RecipientName);
 
                     var framed = EmailFrameBuilder.Apply(blocks, addressForm, request.RecipientCount, output?.RecipientName);
                     return new ImproveResponse(framed);
@@ -73,6 +73,7 @@ public class OllamaProvider(
             stream = false,                         // Return the whole response at once instead of word by word
             format = Schema,                        // Force the model to use this format
             options = new { temperature = 0.3 },    // Low temperature for consistent, less random wording
+            think = true,                           // Slower (about 85 % of the time), but without it the model drops facts and questions
             messages = new[]
             {
                 new { role = "system", content = systemPrompt },
@@ -84,6 +85,9 @@ public class OllamaProvider(
         response.EnsureSuccessStatusCode();
 
         var chat = await response.Content.ReadFromJsonAsync<OllamaChatResponse>(JsonOptions, ct);
+
+        LogPerformance(chat);
+
         return chat?.Message?.Content ?? throw new JsonException("Empty response from Ollama.");
     }
 
@@ -100,7 +104,26 @@ public class OllamaProvider(
         return $"{reason} ({output?.Facts.Count ?? 0} facts found)";
     }
 
-    private record OllamaChatResponse(OllamaMessage? Message);
+    private void LogPerformance(OllamaChatResponse? chat)
+    {
+        if (chat is not null)
+        {
+            logger.LogDebug(
+                "Ollama timing: loaded model: {LoadMs} ms, read prompt: {PromptTokens} tokens in {PromptMs} ms, generated output: {OutputTokens} tokens in {OutputMs} ms",
+                ToMilliseconds(chat.LoadDuration),
+                chat.PromptEvalCount, ToMilliseconds(chat.PromptEvalDuration),
+                chat.EvalCount, ToMilliseconds(chat.EvalDuration));
+        }
+    }
+    private static long ToMilliseconds(long nanoseconds) => nanoseconds / 1_000_000;
+
+    private record OllamaChatResponse(
+        OllamaMessage? Message,
+        [property: JsonPropertyName("load_duration")] long LoadDuration = 0,
+        [property: JsonPropertyName("prompt_eval_count")] int PromptEvalCount = 0,
+        [property: JsonPropertyName("prompt_eval_duration")] long PromptEvalDuration = 0,
+        [property: JsonPropertyName("eval_count")] int EvalCount = 0,
+        [property: JsonPropertyName("eval_duration")] long EvalDuration = 0);
     private record OllamaMessage(string Content);
     private record ModelOutput(
     IReadOnlyList<string> Facts,
