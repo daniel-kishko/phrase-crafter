@@ -412,6 +412,32 @@
           "Wir"
         ]
       }
+    },
+    {
+      "id": 19,
+      "name": "Draft uses we, must stay we",
+      "request": {
+        "text": "wir haben ihre bestellung heute verschickt, sie kommt morgen an",
+        "tone": "freundlich",
+        "recipientCount": "single",
+        "addressForm": "sie"
+      },
+      "expect": {
+        "status": 200,
+        "greeting": "Sehr geehrte/r [Name],",
+        "signOff": "Mit freundlichen Grüßen",
+        "mustContain": [
+          "Bestellung"
+        ],
+        "mustNotContainWords": [
+          "ich habe",
+          "habe ich",
+          "du",
+          "dir",
+          "ihre",
+          "ihnen"
+        ]
+      }
     }
   ]
 }
