@@ -51,11 +51,16 @@ public class OllamaProvider(
                     return new ImproveResponse(framed);
                 }
 
-                throw new JsonException("No content blocks in model response.");
+                throw new JsonException(DescribeMissingContent(output));
             }
-            catch (JsonException ex) when (attempt < maxAttempts)
+            catch (JsonException ex)
             {
-                logger.LogWarning(ex, "Invalid model response (attempt {Attempt}), retrying.", attempt);
+                logger.LogWarning(ex, "Invalid model response (attempt {Attempt}/{MaxAttempts})", attempt, maxAttempts);
+
+                if (attempt == maxAttempts)
+                {
+                    throw;
+                }
             }
         }
     }
@@ -80,6 +85,19 @@ public class OllamaProvider(
 
         var chat = await response.Content.ReadFromJsonAsync<OllamaChatResponse>(JsonOptions, ct);
         return chat?.Message?.Content ?? throw new JsonException("Empty response from Ollama.");
+    }
+
+    // Explains why a response has no content blocks, without logging the email text
+    private static string DescribeMissingContent(ModelOutput? output)
+    {
+        var reason = output?.Blocks switch
+        {
+            null or [] => "Model returned no blocks",
+            var modelBlocks when modelBlocks.All(b => string.IsNullOrWhiteSpace(b.Text)) => "Model returned only empty blocks",
+            _ => "Model returned only greeting or sign-off blocks",
+        };
+
+        return $"{reason} ({output?.Facts.Count ?? 0} facts found)";
     }
 
     private record OllamaChatResponse(OllamaMessage? Message);
