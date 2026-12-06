@@ -1,5 +1,7 @@
 using System.Text.RegularExpressions;
-using PhraseCrafter.Evals.Models;
+using PhraseCrafter.Evals.Api;
+using PhraseCrafter.Evals.Cases;
+using PhraseCrafter.Evals.Results;
 
 namespace PhraseCrafter.Evals;
 
@@ -18,28 +20,30 @@ public static class ResponseChecker
         if (status != expect.Status)
         {
             errors.Add($"Expected status {expect.Status}, got {status}");
-            return new CheckResult(errors, warnings);
         }
-
-        // Error cases like 400 have no blocks to check
-        if (status != 200)
+        else if (status == 200) // Error cases like 400 have no blocks to check
         {
-            return new CheckResult(errors, warnings);
+            if (response is null || response.Blocks.Count < 3)
+            {
+                errors.Add("Response needs at least greeting, content and sign-off");
+            }
+            else
+            {
+                CheckExpectations(expect, response.Blocks, errors);
+                CheckGeneralRules(response.Blocks, errors, warnings);
+            }
         }
 
-        if (response is null || response.Blocks.Count < 3)
-        {
-            errors.Add("Response needs at least greeting, content and sign-off");
-            return new CheckResult(errors, warnings);
-        }
+        return new CheckResult(errors, warnings);
+    }
 
-        var blocks = response.Blocks;
+    // Rules for a single case, defined in cases.json
+    private static void CheckExpectations(Expectation expect, IReadOnlyList<Block> blocks, List<string> errors)
+    {
         var greeting = blocks[0];
         var signOff = blocks[^1];
-        var content = blocks.Skip(1).SkipLast(1).ToList();
         var fullText = string.Join(" ", blocks.Select(b => b.Text));
 
-        // Expectations from cases.json
         if (expect.Greeting is not null && greeting.Text != expect.Greeting)
         {
             errors.Add($"Greeting: expected \"{expect.Greeting}\", got \"{greeting.Text}\"");
@@ -50,21 +54,34 @@ public static class ResponseChecker
             errors.Add($"Sign-off: expected \"{expect.SignOff}\", got \"{signOff.Text}\"");
         }
 
-        var missing = (expect.MustContain ?? []).Where(text => !fullText.Contains(text, StringComparison.Ordinal)).ToList();
+        var missing = (expect.MustContain ?? [])
+            .Where(text => !fullText.Contains(text, StringComparison.Ordinal))
+            .ToList();
         if (missing.Count > 0)
         {
             errors.Add($"Missing: {string.Join(", ", missing)}");
         }
 
         var forbidden = (expect.MustNotContainWords ?? [])
-            .Where(word => Regex.IsMatch(fullText, $@"\b{Regex.Escape(word)}\b"))
+            .Where(word => ContainsWholeWord(fullText, word))
             .ToList();
         if (forbidden.Count > 0)
         {
             errors.Add($"Forbidden words: {string.Join(", ", forbidden)}");
         }
+    }
 
-        // General rules for every email
+    // True if the text contains the word or phrase as a whole, e.g. "dank" but not "danke"
+    private static bool ContainsWholeWord(string text, string word) =>
+        Regex.IsMatch(text, $@"\b{Regex.Escape(word)}\b");
+
+    // Rules every email must follow
+    private static void CheckGeneralRules(IReadOnlyList<Block> blocks, List<string> errors, List<string> warnings)
+    {
+        var greeting = blocks[0];
+        var signOff = blocks[^1];
+        var content = blocks.Skip(1).SkipLast(1).ToList();
+
         if (greeting.Type != "greeting" || signOff.Type != "signOff")
         {
             errors.Add("First block must be greeting, last block must be signOff");
@@ -100,7 +117,5 @@ public static class ResponseChecker
         {
             errors.Add("Lowercase letter after sentence end");
         }
-
-        return new CheckResult(errors, warnings);
     }
 }

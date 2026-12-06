@@ -65,9 +65,9 @@ public class OllamaProvider(
         var body = new
         {
             model = settings.Model,
-            stream = false, // Return the whole response at once instead of word by word
-            format = Schema, // Force the model to use this format
-            options = new { temperature = 0.3 }, // Low temperature for consistent, less random wording
+            stream = false,                         // Return the whole response at once instead of word by word
+            format = Schema,                        // Force the model to use this format
+            options = new { temperature = 0.3 },    // Low temperature for consistent, less random wording
             messages = new[]
             {
                 new { role = "system", content = systemPrompt },
@@ -83,7 +83,7 @@ public class OllamaProvider(
     }
 
     private record OllamaChatResponse(OllamaMessage? Message);
-    private record OllamaMessage(string Role, string Content);
+    private record OllamaMessage(string Content);
     private record ModelOutput(
     IReadOnlyList<string> Facts,
     string? RecipientName,

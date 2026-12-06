@@ -1,4 +1,4 @@
-namespace PhraseCrafter.Evals.Models;
+namespace PhraseCrafter.Evals.Cases;
 
 public record Expectation(
     int Status,

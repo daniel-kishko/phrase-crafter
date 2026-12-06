@@ -1,4 +1,4 @@
-namespace PhraseCrafter.Evals.Models;
+namespace PhraseCrafter.Evals.Results;
 
 public record CheckResult(IReadOnlyList<string> Errors, IReadOnlyList<string> Warnings)
 {

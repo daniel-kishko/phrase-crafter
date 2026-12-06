@@ -1,7 +1,9 @@
 ﻿using System.Diagnostics;
 using System.Text.Json;
 using PhraseCrafter.Evals;
-using PhraseCrafter.Evals.Models;
+using PhraseCrafter.Evals.Api;
+using PhraseCrafter.Evals.Cases;
+using PhraseCrafter.Evals.Results;
 
 
 const string BaseUrl = "http://localhost:5098";
@@ -54,12 +56,13 @@ foreach (var evalCase in caseFile.Cases)
     }
 }
 
+var createdAt = DateTime.Now;
 var reportDirectory = Path.Combine(Directory.GetCurrentDirectory(), "reports");
 Directory.CreateDirectory(reportDirectory);
 
-var fileName = $"{DateTime.Now:yyyy-MM-dd_HH-mm}_{label.Replace(' ', '-')}.md";
+var fileName = $"{createdAt:yyyy-MM-dd_HH-mm}_{label.Replace(' ', '-')}.md";
 var reportPath = Path.Combine(reportDirectory, fileName);
-File.WriteAllText(reportPath, ReportWriter.Write(results, label));
+File.WriteAllText(reportPath, ReportWriter.Write(results, label, createdAt));
 
 Console.WriteLine($"Report written to {reportPath}");
 return 0;
