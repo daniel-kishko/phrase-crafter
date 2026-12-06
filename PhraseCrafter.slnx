@@ -5,4 +5,7 @@
   <Folder Name="/evals/">
     <Project Path="evals/PhraseCrafter.Evals.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/PhraseCrafter.Api.Tests.csproj" />
+  </Folder>
 </Solution>
