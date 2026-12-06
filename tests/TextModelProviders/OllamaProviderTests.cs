@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text.Json;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -59,4 +60,40 @@ public class OllamaProviderTests
         Assert.Equal(expectedMessage, ex.Message);
         Assert.Equal(MaxNumberOfTries, handler.CallCount);
     }
+
+    [Fact]
+    public async Task ImproveAsync_OllamaReturnsError_ThrowsWithStatusCodeAndDoesNotRetry()
+    {
+        var handler = new StubOllamaHandler("""{"error":"model not found"}""") { StatusCode = HttpStatusCode.NotFound };
+
+        var ex = await Assert.ThrowsAsync<HttpRequestException>(() => CreateProvider(handler).ImproveAsync(Request));
+
+        Assert.Equal(HttpStatusCode.NotFound, ex.StatusCode);
+        Assert.Contains("model not found", ex.Message);
+        Assert.Equal(1, handler.CallCount);
+    }
+
+    [Fact]
+    public async Task ImproveAsync_OllamaUnreachable_ThrowsWithoutStatusCodeAndDoesNotRetry()
+    {
+        var handler = new StubOllamaHandler { Unreachable = true };
+
+        var ex = await Assert.ThrowsAsync<HttpRequestException>(() => CreateProvider(handler).ImproveAsync(Request));
+
+        Assert.Null(ex.StatusCode);
+        Assert.Equal(1, handler.CallCount);
+    }
+
+    [Theory]
+    [InlineData("Hier ist Ihre E-Mail: Sehr geehrte Damen und Herren")]
+    [InlineData("""{"recipientName":null,"blocks":[]}""")]
+    public async Task ImproveAsync_OutputNotValidJson_ThrowsAfterTwoAttempts(string modelOutput)
+    {
+        var handler = new StubOllamaHandler(modelOutput, modelOutput);
+
+        await Assert.ThrowsAsync<JsonException>(() => CreateProvider(handler).ImproveAsync(Request));
+
+        Assert.Equal(MaxNumberOfTries, handler.CallCount);
+    }
+
 }

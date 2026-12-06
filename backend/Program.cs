@@ -33,7 +33,7 @@ var app = builder.Build();
 // Endpoints
 app.MapGet("/", () => "Phrase Crafter API is running.");
 
-app.MapPost("/api/improve", async (ImproveRequest request, ITextModelProvider provider, CancellationToken ct) =>
+app.MapPost("/api/improve", async (ImproveRequest request, ITextModelProvider provider, ILogger<Program> logger, CancellationToken ct) =>
 {
     if (string.IsNullOrWhiteSpace(request.Text))
         return Results.BadRequest("Text must not be empty.");
@@ -51,9 +51,15 @@ app.MapPost("/api/improve", async (ImproveRequest request, ITextModelProvider pr
     {
         return Results.Ok(await provider.ImproveAsync(resolvedRequest, ct));
     }
-    catch (HttpRequestException)
+    catch (HttpRequestException ex) when (ex.StatusCode is null)
     {
+        logger.LogWarning(ex, "Ollama is not reachable");
         return Results.Problem("Ollama is not reachable. Is it running?", statusCode: 503);
+    }
+    catch (HttpRequestException ex)
+    {
+        logger.LogError(ex, "Ollama returned an error");
+        return Results.Problem("Ollama returned an error. Check the model name in appsettings.json and the backend log.", statusCode: 502);
     }
     catch (TaskCanceledException) when (!ct.IsCancellationRequested)
     {

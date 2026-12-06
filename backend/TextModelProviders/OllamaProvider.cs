@@ -82,7 +82,13 @@ public class OllamaProvider(
         };
 
         using var response = await http.PostAsJsonAsync("/api/chat", body, JsonOptions, ct);
-        response.EnsureSuccessStatusCode();
+        
+        if (!response.IsSuccessStatusCode)
+        {
+            // Ollama explains the problem in the body, e.g. a model that is not installed
+            var error = await response.Content.ReadAsStringAsync(ct);
+            throw new HttpRequestException($"Ollama returned {(int)response.StatusCode}: {error}", null, response.StatusCode);
+        }
 
         var chat = await response.Content.ReadFromJsonAsync<OllamaChatResponse>(JsonOptions, ct);
 
