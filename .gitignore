@@ -488,3 +488,6 @@ $RECYCLE.BIN/
 
 # Personal notes, not part of the repository
 docs/
+
+# Generated eval reports, results are documented in the README
+evals/reports/
