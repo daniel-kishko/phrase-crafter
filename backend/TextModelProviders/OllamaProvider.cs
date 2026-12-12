@@ -24,34 +24,89 @@ public class OllamaProvider(
         Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
     };
 
-    private static readonly JsonNode Schema = JsonOptions.GetJsonSchemaAsNode(typeof(ModelOutput));
+    private static readonly JsonNode ImproveSchema = JsonOptions.GetJsonSchemaAsNode(typeof(ImproveOutput));
+    private static readonly JsonNode RephraseSchema = JsonOptions.GetJsonSchemaAsNode(typeof(RephraseOutput));
 
     public async Task<ImproveResponse> ImproveAsync(ImproveRequest request, CancellationToken ct = default)
     {
-        var addressForm = request.AddressForm
-            ?? throw new InvalidOperationException("Address form must be resolved before calling the provider.");
+        var addressForm = PromptParts.ResolveAddressForm(request.Tone, request.AddressForm);
 
-        const int maxAttempts = 2; // Allow multiple tries, because model might return invalid JSON
+        return await ChatWithRetryAsync(
+            ImprovePrompt.BuildSystemPrompt(request.Tone, addressForm, request.RecipientCount),
+            ImprovePrompt.BuildUserMessage(request.Text),
+            ImproveSchema,
+            content => ParseImproveResponse(content, request, addressForm),
+            ct);
+    }
+
+    private ImproveResponse ParseImproveResponse(string content, ImproveRequest request, AddressForm addressForm)
+    {
+        var output = JsonSerializer.Deserialize<ImproveOutput>(content, JsonOptions);
+        var blocks = PhraseBlockPostProcessor.Process(output?.Blocks ?? []);
+        var hasContent = blocks.Any(b => b.Type is not (PhraseBlockType.Greeting or PhraseBlockType.SignOff));
+
+        if (!hasContent)
+        {
+            throw new JsonException(DescribeMissingContent(output));
+        }
+
+        logger.LogDebug("Facts: {Facts}, recipient: {RecipientName}", output?.Facts, output?.RecipientName);
+
+        var framedBlocks = EmailFrameBuilder.Apply(blocks, addressForm, request.RecipientCount, output?.RecipientName);
+        return new ImproveResponse(framedBlocks, output?.Facts ?? []);
+    }
+
+    public async Task<RephraseResponse> RephraseAsync(RephraseRequest request, CancellationToken ct = default)
+    {
+        var addressForm = PromptParts.ResolveAddressForm(request.Tone, request.AddressForm);
+
+        // The model returns the texts in email order, so the indices must be in that order too
+        var indices = request.Indices.Order().ToList();
+
+        return await ChatWithRetryAsync(
+            RephrasePrompt.BuildSystemPrompt(request.Tone, addressForm, request.RecipientCount),
+            RephrasePrompt.BuildUserMessage(request.Facts, request.Blocks, indices),
+            RephraseSchema,
+            content => ParseRephraseResponse(content, request.Blocks, indices),
+            ct);
+    }
+
+    private static RephraseResponse ParseRephraseResponse(string content, IReadOnlyList<PhraseBlock> blocks, IReadOnlyList<int> indices)
+    {
+        var texts = JsonSerializer.Deserialize<RephraseOutput>(content, JsonOptions)?.Texts ?? [];
+
+        if (texts.Count != indices.Count)
+        {
+            throw new JsonException($"Model returned {texts.Count} texts for {indices.Count} blocks");
+        }
+
+        if (texts.Any(string.IsNullOrWhiteSpace))
+        {
+            throw new JsonException("Model returned empty texts");
+        }
+
+        var result = blocks.ToList();
+        for (var i = 0; i < indices.Count; i++)
+        {
+            result[indices[i]] = result[indices[i]] with { Text = texts[i] };
+        }
+
+        return new RephraseResponse(PhraseBlockPostProcessor.Process(result));
+    }
+
+    // Asks the model and parses the answer. An invalid answer gets one more try, because the model is not deterministic
+    private async Task<T> ChatWithRetryAsync<T>(
+        string systemPrompt, string userMessage, JsonNode schema, Func<string, T> parse, CancellationToken ct)
+    {
+        const int maxAttempts = 2;
 
         for (var attempt = 1; ; attempt++)
         {
-            var content = await ChatAsync(Prompts.BuildSystemPrompt(request.Tone, addressForm, request.RecipientCount), request.Text, ct);
+            var content = await ChatAsync(systemPrompt, userMessage, schema, ct);
 
             try
             {
-                var output = JsonSerializer.Deserialize<ModelOutput>(content, JsonOptions);
-                var blocks = PhraseBlockPostProcessor.Process(output?.Blocks ?? []);
-                var hasContent = blocks.Any(b => b.Type is not (PhraseBlockType.Greeting or PhraseBlockType.SignOff));
-
-                if (hasContent)
-                {
-                    logger.LogDebug("Facts: {Facts}, recipient: {RecipientName}", output?.Facts, output?.RecipientName);
-
-                    var framed = EmailFrameBuilder.Apply(blocks, addressForm, request.RecipientCount, output?.RecipientName);
-                    return new ImproveResponse(framed);
-                }
-
-                throw new JsonException(DescribeMissingContent(output));
+                return parse(content);
             }
             catch (JsonException ex)
             {
@@ -65,24 +120,24 @@ public class OllamaProvider(
         }
     }
 
-    private async Task<string> ChatAsync(string systemPrompt, string userText, CancellationToken ct)
+    private async Task<string> ChatAsync(string systemPrompt, string userMessage, JsonNode schema, CancellationToken ct)
     {
         var body = new
         {
             model = settings.Model,
             stream = false,                         // Return the whole response at once instead of word by word
-            format = Schema,                        // Force the model to use this format
+            format = schema,                        // Force the model to use this format
             options = new { temperature = 0.3 },    // Low temperature for consistent, less random wording
             think = true,                           // Slower (about 85 % of the time), but without it the model drops facts and questions
             messages = new[]
             {
-                new { role = "system", content = systemPrompt },
-                new { role = "user", content = $"<entwurf>\n{userText}\n</entwurf>" },
+            new { role = "system", content = systemPrompt },
+            new { role = "user", content = userMessage },
             },
         };
 
         using var response = await http.PostAsJsonAsync("/api/chat", body, JsonOptions, ct);
-        
+
         if (!response.IsSuccessStatusCode)
         {
             // Ollama explains the problem in the body, e.g. a model that is not installed
@@ -98,7 +153,7 @@ public class OllamaProvider(
     }
 
     // Explains why a response has no content blocks, without logging the email text
-    private static string DescribeMissingContent(ModelOutput? output)
+    private static string DescribeMissingContent(ImproveOutput? output)
     {
         var reason = output?.Blocks switch
         {
@@ -131,8 +186,9 @@ public class OllamaProvider(
         [property: JsonPropertyName("eval_count")] int EvalCount = 0,
         [property: JsonPropertyName("eval_duration")] long EvalDuration = 0);
     private record OllamaMessage(string Content);
-    private record ModelOutput(
+    private record ImproveOutput(
     IReadOnlyList<string> Facts,
     string? RecipientName,
     IReadOnlyList<PhraseBlock> Blocks);
+    private record RephraseOutput(IReadOnlyList<string> Texts);
 }

@@ -2,10 +2,8 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Options;
 using PhraseCrafter.Api.Contracts;
-using PhraseCrafter.Api.Prompting;
 using PhraseCrafter.Api.TextModelProviders;
-
-const int MaxTextLength = 5000;
+using PhraseCrafter.Api.Validation;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -35,21 +33,30 @@ app.MapGet("/", () => "Phrase Crafter API is running.");
 
 app.MapPost("/api/improve", async (ImproveRequest request, ITextModelProvider provider, ILogger<Program> logger, CancellationToken ct) =>
 {
-    if (string.IsNullOrWhiteSpace(request.Text))
-        return Results.BadRequest("Text must not be empty.");
-    if (request.Text.Length > MaxTextLength)
-        return Results.BadRequest($"Text is too long (max. {MaxTextLength} characters).");
-    if (request.Tone is null || !Prompts.Tones.ContainsKey(request.Tone))
-        return Results.BadRequest($"Unknown tone. Allowed: {string.Join(", ", Prompts.Tones.Keys)}");
+    var errorMessage = RequestValidator.Validate(request);
+    if (errorMessage != null)
+        return Results.BadRequest(errorMessage);
 
-    var resolvedRequest = request with
-    {
-        AddressForm = request.AddressForm ?? Prompts.DefaultAddressForms[request.Tone],
-    };
+    return await CallModelAsync(() => provider.ImproveAsync(request, ct), logger, ct);
+});
 
+app.MapPost("/api/rephrase", async (RephraseRequest request, ITextModelProvider provider, ILogger<Program> logger, CancellationToken ct) =>
+{
+    var errorMessage = RequestValidator.Validate(request);
+    if (errorMessage != null)
+        return Results.BadRequest(errorMessage);
+
+    return await CallModelAsync(() => provider.RephraseAsync(request, ct), logger, ct);
+});
+
+app.Run();
+
+// Turns the model call into an HTTP response, with the same error codes for every endpoint
+static async Task<IResult> CallModelAsync<T>(Func<Task<T>> call, ILogger logger, CancellationToken ct)
+{
     try
     {
-        return Results.Ok(await provider.ImproveAsync(resolvedRequest, ct));
+        return Results.Ok(await call());
     }
     catch (HttpRequestException ex) when (ex.StatusCode is null)
     {
@@ -69,6 +76,4 @@ app.MapPost("/api/improve", async (ImproveRequest request, ITextModelProvider pr
     {
         return Results.Problem("The model did not return a valid response.", statusCode: 502);
     }
-});
-
-app.Run();
+}

@@ -157,3 +157,85 @@ Content-Type: application/json
   "text": "Test",
   "tone": "sachlich"
 }
+
+### 16. Rephrase one block (factual, company, Sie) - only the body changes
+POST {{baseUrl}}/api/rephrase
+Content-Type: application/json
+
+{
+  "facts": ["Rechnung fehlt", "Wartezeit: 2 Wochen"],
+  "tone": "sachlich",
+  "recipientCount": "multiple",
+  "blocks": [
+    { "type": "greeting", "text": "Sehr geehrte Damen und Herren," },
+    { "type": "body", "text": "ich warte seit zwei Wochen auf die Rechnung." },
+    { "type": "request", "text": "Könnten Sie mir mitteilen, wann ich sie erhalte?" },
+    { "type": "signOff", "text": "Mit freundlichen Grüßen" }
+  ],
+  "indices": [1]
+}
+
+### 17. Rephrase all free blocks (casual, one person, Du) - indices out of order on purpose
+POST {{baseUrl}}/api/rephrase
+Content-Type: application/json
+
+{
+  "facts": ["Hilfe morgen benötigt"],
+  "tone": "locker",
+  "recipientCount": "single",
+  "blocks": [
+    { "type": "greeting", "text": "Hallo," },
+    { "type": "body", "text": "ich könnte morgen deine Hilfe gebrauchen." },
+    { "type": "request", "text": "Hast du Zeit?" },
+    { "type": "signOff", "text": "Viele Grüße" }
+  ],
+  "indices": [2, 1]
+}
+
+### 18. Rephrase the request, body stays fixed - fact from the body must not repeat
+POST {{baseUrl}}/api/rephrase
+Content-Type: application/json
+
+{
+  "facts": ["Termin morgen um 10 Uhr passt nicht", "Vorschlag: Donnerstag"],
+  "tone": "sachlich",
+  "recipientCount": "single",
+  "addressForm": "sie",
+  "blocks": [
+    { "type": "greeting", "text": "Guten Tag Herr Schmidt," },
+    { "type": "body", "text": "leider kann ich den Termin morgen um 10 Uhr nicht wahrnehmen." },
+    { "type": "request", "text": "Wäre stattdessen ein Termin am Donnerstag möglich?" },
+    { "type": "signOff", "text": "Mit freundlichen Grüßen" }
+  ],
+  "indices": [2]
+}
+
+### 19. Rephrase greeting (should return 400)
+POST {{baseUrl}}/api/rephrase
+Content-Type: application/json
+
+{
+  "facts": ["Rechnung fehlt"],
+  "tone": "sachlich",
+  "recipientCount": "single",
+  "blocks": [
+    { "type": "greeting", "text": "Hallo," },
+    { "type": "body", "text": "die Rechnung fehlt." }
+  ],
+  "indices": [0]
+}
+
+### 20. Index out of range (should return 400)
+POST {{baseUrl}}/api/rephrase
+Content-Type: application/json
+
+{
+  "facts": ["Rechnung fehlt"],
+  "tone": "sachlich",
+  "recipientCount": "single",
+  "blocks": [
+    { "type": "greeting", "text": "Hallo," },
+    { "type": "body", "text": "die Rechnung fehlt." }
+  ],
+  "indices": [5]
+}
