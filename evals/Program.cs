@@ -3,18 +3,23 @@ using System.Text.Json;
 using PhraseCrafter.Evals;
 using PhraseCrafter.Evals.Api;
 using PhraseCrafter.Evals.Cases;
+using PhraseCrafter.Evals.Checks;
 using PhraseCrafter.Evals.Results;
 
-
 const string BaseUrl = "http://localhost:5098";
+string[] knownSuites = ["improve", "rephrase"];
 
 var label = args.Length > 0 ? args[0] : "unnamed run";
 var runs = args.Length > 1 ? int.Parse(args[1]) : 1;
+string[] suites = args.Length > 2 ? [args[2]] : knownSuites;
+
+if (suites.Except(knownSuites).Any())
+{
+    Console.WriteLine($"Unknown suite. Allowed: {string.Join(", ", knownSuites)}");
+    return 1;
+}
 
 var jsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web);
-var casesPath = Path.Combine(AppContext.BaseDirectory, "cases.json");
-var caseFile = JsonSerializer.Deserialize<EvalCaseFile>(File.ReadAllText(casesPath), jsonOptions)
-    ?? throw new InvalidOperationException("cases.json could not be read.");
 
 using var http = new HttpClient { BaseAddress = new Uri(BaseUrl), Timeout = TimeSpan.FromMinutes(3) };
 
@@ -33,26 +38,33 @@ await http.PostAsJsonAsync("/api/improve", new { text = "ok", tone = "sachlich",
 
 var results = new List<EvalResult>();
 
-foreach (var evalCase in caseFile.Cases)
+foreach (var suite in suites)
 {
-    for (var run = 1; run <= runs; run++)
+    foreach (var evalCase in LoadCases(suite))
     {
-        Console.Write($"Case {evalCase.Id}, run {run}... ");
+        for (var run = 1; run <= runs; run++)
+        {
+            Console.Write($"{suite} case {evalCase.Id}, run {run}... ");
 
-        var stopwatch = Stopwatch.StartNew();
-        using var response = await http.PostAsJsonAsync("/api/improve", evalCase.Request, jsonOptions);
-        stopwatch.Stop();
+            var stopwatch = Stopwatch.StartNew();
+            using var response = await http.PostAsJsonAsync($"/api/{suite}", evalCase.Request, jsonOptions);
+            stopwatch.Stop();
 
-        var status = (int)response.StatusCode;
-        var rawBody = await response.Content.ReadAsStringAsync();
-        var improveResponse = status == 200
-            ? JsonSerializer.Deserialize<ImproveResponse>(rawBody, jsonOptions)
-            : null;
+            var status = (int)response.StatusCode;
+            var rawBody = await response.Content.ReadAsStringAsync();
+            var emailResponse = status == 200
+                ? JsonSerializer.Deserialize<EmailResponse>(rawBody, jsonOptions)
+                : null;
 
-        var check = ResponseChecker.Check(evalCase.Expect, status, improveResponse);
-        results.Add(new EvalResult(evalCase, run, status, stopwatch.Elapsed, improveResponse, rawBody, check));
+            var check = EmailChecker.Check(evalCase.Expect, status, emailResponse);
+            if (suite == "rephrase")
+            {
+                check = check.Combine(RephraseChecker.Check(evalCase, status, emailResponse));
+            }
+            results.Add(new EvalResult(suite, evalCase, run, status, stopwatch.Elapsed, emailResponse, rawBody, check));
 
-        Console.WriteLine(check.Passed ? (check.Warnings.Count > 0 ? "warning" : "ok") : "FAILED");
+            Console.WriteLine(check.Passed ? (check.Warnings.Count > 0 ? "warning" : "ok") : "FAILED");
+        }
     }
 }
 
@@ -66,3 +78,11 @@ File.WriteAllText(reportPath, ReportWriter.Write(results, label, createdAt));
 
 Console.WriteLine($"Report written to {reportPath}");
 return 0;
+
+IReadOnlyList<EvalCase> LoadCases(string suite)
+{
+    var path = Path.Combine(AppContext.BaseDirectory, $"{suite}-cases.json");
+    var caseFile = JsonSerializer.Deserialize<EvalCaseFile>(File.ReadAllText(path), jsonOptions)
+        ?? throw new InvalidOperationException($"{suite}-cases.json could not be read.");
+    return caseFile.Cases;
+}

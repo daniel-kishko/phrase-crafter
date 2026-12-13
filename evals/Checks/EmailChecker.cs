@@ -3,16 +3,16 @@ using PhraseCrafter.Evals.Api;
 using PhraseCrafter.Evals.Cases;
 using PhraseCrafter.Evals.Results;
 
-namespace PhraseCrafter.Evals;
+namespace PhraseCrafter.Evals.Checks;
 
-public static class ResponseChecker
+public static class EmailChecker
 {
     private const string NamePlaceholder = "[Name]";
 
     // The formal address is always capitalized, so these words are fine at the start
     private static readonly HashSet<string> FormalWords = ["Sie", "Ihnen", "Ihr", "Ihre", "Ihren", "Ihrem", "Ihrer"];
 
-    public static CheckResult Check(Expectation expect, int status, ImproveResponse? response)
+    public static CheckResult Check(Expectation expect, int status, EmailResponse? response)
     {
         var errors = new List<string>();
         var warnings = new List<string>();
@@ -63,17 +63,13 @@ public static class ResponseChecker
         }
 
         var forbidden = (expect.MustNotContainWords ?? [])
-            .Where(word => ContainsWholeWord(fullText, word))
+            .Where(fullText.ContainsWholeWord)
             .ToList();
         if (forbidden.Count > 0)
         {
             errors.Add($"Forbidden words: {string.Join(", ", forbidden)}");
         }
     }
-
-    // True if the text contains the word or phrase as a whole, e.g. "dank" but not "danke"
-    private static bool ContainsWholeWord(string text, string word) =>
-        Regex.IsMatch(text, $@"\b{Regex.Escape(word)}\b");
 
     // Rules every email must follow
     private static void CheckGeneralRules(IReadOnlyList<Block> blocks, List<string> errors, List<string> warnings)

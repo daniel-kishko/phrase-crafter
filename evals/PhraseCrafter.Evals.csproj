@@ -8,6 +8,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <None Update="cases.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="improve-cases.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="rephrase-cases.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
