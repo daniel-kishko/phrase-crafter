@@ -3,24 +3,24 @@ using PhraseCrafter.Api.PostProcessing;
 
 namespace PhraseCrafter.Api.Tests.PostProcessing;
 
-public class PhraseBlockPostProcessorTests
+public class SentenceStartCapitalizerTests
 {
     private static PhraseBlock Body(string text) => new(PhraseBlockType.Body, text);
 
     // Processes several blocks and returns their texts
     private static string[] ProcessTexts(params string[] texts) =>
-        PhraseBlockPostProcessor.Process(texts.Select(Body)).Select(b => b.Text).ToArray();
+        SentenceStartCapitalizer.Process(texts.Select(Body)).Select(b => b.Text).ToArray();
 
     // Processes a single block and returns its text
     private static string ProcessSingle(string text) =>
-        Assert.Single(PhraseBlockPostProcessor.Process([Body(text)])).Text;
+        Assert.Single(SentenceStartCapitalizer.Process([Body(text)])).Text;
 
     // Rules 1 and 2: trimming and empty blocks
 
     [Fact]
     public void Process_EmptyInput_ReturnsEmptyList()
     {
-        Assert.Empty(PhraseBlockPostProcessor.Process([]));
+        Assert.Empty(SentenceStartCapitalizer.Process([]));
     }
 
     [Fact]
@@ -45,7 +45,7 @@ public class PhraseBlockPostProcessorTests
             new(PhraseBlockType.Closing, "Vielen Dank."),
         ];
 
-        Assert.Equal(blocks, PhraseBlockPostProcessor.Process(blocks));
+        Assert.Equal(blocks, SentenceStartCapitalizer.Process(blocks));
     }
 
     // Rule 3: sentence starts inside a block

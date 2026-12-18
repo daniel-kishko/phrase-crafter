@@ -2,7 +2,7 @@ using PhraseCrafter.Api.Contracts;
 
 namespace PhraseCrafter.Api.PostProcessing;
 
-public static class PhraseBlockPostProcessor
+public static class SentenceStartCapitalizer
 {
     // A period after these words does not end a sentence, e.g. "bzw. die Rechnung"
     private static readonly HashSet<string> Abbreviations = new(StringComparer.OrdinalIgnoreCase)

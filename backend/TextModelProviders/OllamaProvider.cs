@@ -42,7 +42,7 @@ public class OllamaProvider(
     private ImproveResponse ParseImproveResponse(string content, ImproveRequest request, AddressForm addressForm)
     {
         var output = JsonSerializer.Deserialize<ImproveOutput>(content, JsonOptions);
-        var blocks = PhraseBlockPostProcessor.Process(output?.Blocks ?? []);
+        var blocks = SentenceStartCapitalizer.Process(output?.Blocks ?? []);
         var hasContent = blocks.Any(b => b.Type is not (PhraseBlockType.Greeting or PhraseBlockType.SignOff));
 
         if (!hasContent)
@@ -91,7 +91,7 @@ public class OllamaProvider(
             result[indices[i]] = result[indices[i]] with { Text = texts[i] };
         }
 
-        return new RephraseResponse(PhraseBlockPostProcessor.Process(result));
+        return new RephraseResponse(SentenceStartCapitalizer.Process(result));
     }
 
     // Asks the model and parses the answer. An invalid answer gets one more try, because the model is not deterministic
